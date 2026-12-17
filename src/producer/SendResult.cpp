@@ -55,6 +55,7 @@ SendResult::SendResult(const SendResult& other) {
   m_offsetMsgId = other.m_offsetMsgId;
   m_messageQueue = other.m_messageQueue;
   m_queueOffset = other.m_queueOffset;
+  m_transactionId = other.m_transactionId;
   m_regionId = other.m_regionId;
   m_traceOn = other.m_traceOn;
 }
@@ -66,6 +67,7 @@ SendResult& SendResult::operator=(const SendResult& other) {
     m_offsetMsgId = other.m_offsetMsgId;
     m_messageQueue = other.m_messageQueue;
     m_queueOffset = other.m_queueOffset;
+    m_transactionId = other.m_transactionId;
     m_regionId = other.m_regionId;
     m_traceOn = other.m_traceOn;
   }
