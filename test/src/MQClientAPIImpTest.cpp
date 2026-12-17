@@ -120,6 +120,7 @@ TEST(MQClientAPIImplTest, sendMessage) {
   pHead->msgId = "MessageID";
   pHead->queueId = 1;
   pHead->queueOffset = 409600;
+  pHead->transactionId = "TransactionID";
   RemotingCommand* pCommandSync = new RemotingCommand(SUCCESS_VALUE, pHead);
   EXPECT_CALL(*pClient, invokeSync(_, _, _)).Times(1).WillOnce(Return(pCommandSync));
   MQMessage message("testTopic", "Hello, RocketMQ");
@@ -137,6 +138,7 @@ TEST(MQClientAPIImplTest, sendMessage) {
   EXPECT_EQ(result.getMsgId(), unique_msgId);
   EXPECT_EQ(result.getQueueOffset(), 409600);
   EXPECT_EQ(result.getOffsetMsgId(), "MessageID");
+  EXPECT_EQ(result.getTransactionId(), "TransactionID");
   EXPECT_EQ(result.getMessageQueue().getBrokerName(), "testBroker");
   EXPECT_EQ(result.getMessageQueue().getTopic(), "testTopic");
 
@@ -190,6 +192,51 @@ TEST(MQClientAPIImplTest, sendMessage) {
   SendCallback* pSendCallback3 = new MyMockAutoDeleteSendCallback();
   EXPECT_NO_THROW(impl->sendMessage("127.0.0.0:10911", "testBroker", message, *requestHeader5, 1000, 3, ComMode_ASYNC,
                                     pSendCallback3, sc));
+}
+
+TEST(MQClientAPIImplTest, sendMessagePreservesTransactionId) {
+  SessionCredentials sc;
+  MockMQClientAPIImpl* impl = new MockMQClientAPIImpl("testMockAPIImpl", nullptr, 1, 2, 3, "testUnit");
+  Mock::AllowLeak(impl);
+  MockTcpRemotingClient* pClient = new MockTcpRemotingClient();
+  Mock::AllowLeak(pClient);
+  impl->reInitRemoteClient(pClient);
+
+  SendMessageResponseHeader* firstHeader = new SendMessageResponseHeader();
+  firstHeader->msgId = "MessageID";
+  firstHeader->queueId = 1;
+  firstHeader->queueOffset = 409600;
+  firstHeader->transactionId = "TransactionID";
+  RemotingCommand* firstResponse = new RemotingCommand(SUCCESS_VALUE, firstHeader);
+
+  SendMessageResponseHeader* secondHeader = new SendMessageResponseHeader();
+  secondHeader->msgId = "MessageID";
+  secondHeader->queueId = 1;
+  secondHeader->queueOffset = 409601;
+  secondHeader->transactionId = "TransactionID";
+  RemotingCommand* secondResponse = new RemotingCommand(SUCCESS_VALUE, secondHeader);
+
+  EXPECT_CALL(*pClient, invokeSync(_, _, _))
+      .Times(2)
+      .WillOnce(Return(firstResponse))
+      .WillOnce(Return(secondResponse));
+
+  MQMessage message("testTopic", "Hello, RocketMQ");
+  message.setProperty(MQMessage::PROPERTY_UNIQ_CLIENT_MESSAGE_ID_KEYIDX, "UniqMessageID");
+  SendMessageRequestHeader requestHeader;
+  requestHeader.producerGroup = "testClientId";
+  requestHeader.topic = message.getTopic();
+  requestHeader.defaultTopic = DEFAULT_TOPIC;
+  requestHeader.defaultTopicQueueNums = 4;
+  requestHeader.bornTimestamp = UtilAll::currentTimeMillis();
+
+  SendResult result =
+      impl->sendMessage("127.0.0.0:10911", "testBroker", message, requestHeader, 100, 1, ComMode_SYNC, nullptr, sc);
+  EXPECT_EQ(result.getTransactionId(), "TransactionID");
+
+  result =
+      impl->sendMessage("127.0.0.0:10911", "testBroker", message, requestHeader, 100, 1, ComMode_SYNC, nullptr, sc);
+  EXPECT_EQ(result.getTransactionId(), "TransactionID");
 }
 
 TEST(MQClientAPIImplTest, consumerSendMessageBack) {

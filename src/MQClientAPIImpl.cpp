@@ -549,8 +549,10 @@ SendResult MQClientAPIImpl::processSendResponse(const string& brokerName,
     bool traceOn = (extFields->count("TRACE_ON") && extFields->at("TRACE_ON") == "true");
     MQMessageQueue messageQueue(msg.getTopic(), brokerName, responseHeader->queueId);
     string unique_msgId = msg.getProperty(MQMessage::PROPERTY_UNIQ_CLIENT_MESSAGE_ID_KEYIDX);
-    return SendResult(sendStatus, unique_msgId, responseHeader->msgId, messageQueue, responseHeader->queueOffset,
+    SendResult result(sendStatus, unique_msgId, responseHeader->msgId, messageQueue, responseHeader->queueOffset,
                       responseHeader->regionId, traceOn);
+    result.setTransactionId(responseHeader->transactionId);
+    return result;
   }
   LOG_ERROR("processSendResponse error remark:%s, error code:%d", (pResponse->getRemark()).c_str(),
             pResponse->getCode());
